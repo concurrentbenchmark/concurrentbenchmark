@@ -1,0 +1,416 @@
+\subsection{Challenge: Coinduction and Infinite Processes}
+\label{sec:challenge:coinduction}
+
+This challenge is about the mechanisation of proofs concerning processes with infinite behaviours.
+This is usually connected to \emph{coinductive} definitions where an infinite
+structure is defined as the greatest fixed point of a recursive
+definition.
+%
+Coinduction is a technique for defining and proving properties of
+such infinite structures.
+
+For this challenge, we adopt a fragment of the untyped $\pi$-calculus
+that includes process replication.
+The objective of this challenge is to
+draw a formal connection between strong barbed congruence and strong
+barbed bisimilarity.
+The result establishes that two processes are strong barbed congruent
+if the processes obtained by applying a finite number of substitutions to
+them and composing them in parallel with an arbitrary process are
+strongly barbed bisimilar.
+The key issue of this challenge is the coinductive reasoning about the infinite behaviours of the replication operator.
+
+\subsubsection{Syntax.}
+The syntax of values and processes is given by:
+\begin{displaymath}
+  \begin{array}{r@{\qquad}c@{\qquad}l}
+    v,w & \Coloneqq & a \quad\mid\quad l \\
+    P,Q & \Coloneqq & \Pend
+               \quad \mid\quad \Pout{x}{v}{P}
+               \quad \mid\quad \Pin{x}{l}{P}
+               \quad \mid\quad \PBpar{P}{Q}
+               \quad \mid\quad \Pres{x}{P}
+               \quad \mid\quad !P
+  \end{array}
+\end{displaymath}
+The output process \( \Pout{x}{v}{P} \) sends the value \( v \) on channel \( x \) and continues as \( P \).
+The intention is that \( v \) must be a base value when it is actually sent, and this is enforced in the semantics later on.
+The input process \( \Pin{x}{l}{P} \) waits for a base value from channel \( x \) and then continues as \( P \) with the received value substituted for the variable \( l \).
+Since replication allows for infinite copies of the process $P$, processes can dynamically
+create an infinite number of names during execution.
+Substitutions preserve syntactic categories: names are replaced by
+names and value variables by values. They are capture avoiding.
+
+
+\subsubsection{Semantics.} We choose to give a labelled transition system semantics for this
+challenge.
+
+The transitions are labelled by \emph{actions}, the syntax
+of which is as follows:
+\begin{align*}
+  \alpha\ \Coloneqq\ \ \Aoutf{x}{a} \ \mid\ \Ain{x}{a} \ \mid\ \Atau
+\end{align*}
+The \emph{output action} \( \Aoutf{x}{a} \) is sending the base value
+\( a \) via \( x \).  The \emph{input action} \( \Ain{x}{a} \) is
+receiving the base value \( a \) via \( x \).  The \emph{internal
+  action} \( \Atau \) is performing internal communication.
+%
+We use the notation \( \names{\alpha} \) to denote the set of
+names that occur in the action \( \alpha \).
+
+The transition relation is defined by the following rules:
+\begin{mathpar}
+  \inferrule[Out]{ }{\transition{\Pout{x}{a}{P}}{\Aoutf{x}{a}}{P}}
+  \and
+  \inferrule[In]{ }{\transition{\Pin{x}{l}{P}}{\Ain{x}{a}}{\subst{P}{a}{l}}}
+  \and
+  \inferrule[Par-L]{\transition{P}{\alpha}{P'}}{\transition{\Ppar{P}{Q}}{\alpha}{\Ppar{P'}{Q}}}
+  \and
+  \inferrule[Par-R]{\transition{Q}{\alpha}{Q'}}{\transition{\Ppar{P}{Q}}{\alpha}{\Ppar{P}{Q'}}}
+  \and
+  \inferrule[Comm-L]{\transition{P}{\Aoutf{x}{a}}{P'} \\ \transition{Q}{\Ain{x}{a}}{Q'}}{\transition{\Ppar{P}{Q}}{\Atau}{\Ppar{P'}{Q'}}}
+  \and
+  \inferrule[Comm-R]{\transition{P}{\Ain{x}{a}}{P'} \\ \transition{Q}{\Aoutf{x}{a}}{Q'}}{\transition{\Ppar{P}{Q}}{\Atau}{\Ppar{P'}{Q'}}}
+  \and
+  \inferrule[Res]{\transition{P}{\alpha}{P'} \\ x \notin \names{\alpha}}{\transition{\Pres{x}{P}}{\alpha}{\Pres{x}{P'}}}
+  \and
+  \inferrule[Rep]{\transition{P}{\alpha}{P'}}{\transition{\Preplicate{P}}{\alpha}{\Ppar{P'}{\Preplicate{P}}}}
+  \and
+  \inferrule[Rep-Comm-L]{\transition{P}{\Aoutf{x}{a}}{P_1} \\
+    \transition{P}{\Ain{x}{a}}{P_2}}
+    {\transition{\Preplicate{P}}{\Atau}{\Ppar{\PBpar{P_1}{P_2}}{\Preplicate{P}}}}
+  \and
+  \inferrule[Rep-Comm-R]{\transition{P}{\Ain{x}{a}}{P_1} \\
+    \transition{P}{\Aoutf{x}{a}}{P_2}}
+    {\transition{\Preplicate{P}}{\Atau}{\Ppar{\PBpar{P_1}{P_2}}{\Preplicate{P}}}}
+\end{mathpar}
+The two premises of \TirName{Rep-Comm-L} and \TirName{Rep-Comm-R}
+describe actions of distinct copies of $P$. Bound names and variables
+are renamed apart in those copies, as required by the conventions in
+Section~\ref{sec:prelim}. The rules cover both orientations of
+communication between copies and retain the replication for future use.
+Rule \TirName{Rep} also covers internal computation within a single copy.
+This remains a value-passing calculus: all messages are base values.
+Note that there is no rule for inferring transitions from \( \Pend \), and that there is no rule for inferring an action of an input or output process except those that match the input/output capability.
+Note also that due to rule \TirName{In}, the process \( \Pin{x}{l}{P} \) can receive \emph{any} base value.
+Since the rule \TirName{Out} only applies to base values, there is no way to send a variable.
+
+For use in the proofs below, let structural congruence $\scong{}{}$ for
+this calculus be the smallest compatible equivalence relation satisfying
+the following laws:
+\begin{mathpar}
+  \scong{\Ppar{P}{Q}}{\Ppar{Q}{P}}
+  \and
+  \scong{\Ppar{\PBpar{P}{Q}}{R}}{\Ppar{P}{\PBpar{Q}{R}}}
+  \and
+  \scong{\Ppar{P}{\Pend}}{P}
+  \and
+  \inferrule{x\notin\freenames{Q}}
+    {\scong{\Ppar{\Pres{x}{P}}{Q}}{\Pres{x}{\PBpar{P}{Q}}}}
+  \and
+  \scong{\Pres{x}{\Pend}}{\Pend}
+  \and
+  \scong{\Pres{x}{\Pres{y}{P}}}{\Pres{y}{\Pres{x}{P}}}
+  \and
+  \scong{\Preplicate{P}}{\Ppar{P}{\Preplicate{P}}}
+\end{mathpar}
+In particular, the last law exposes a finite copy of a replication.
+
+\subsubsection{Strong Barbed Bisimilarity.}
+Bisimilarity is a notion of equivalence for processes and
+builds on a notion of \emph{observables}, i.e., what we can externally
+observe from the semantics of a process. If we allowed ourselves only to observe
+internal transitions (i.e., observe that a process is internally
+performing a step of computation) we would relate either too few
+processes (in the strong case where we relate only processes with
+exactly the same number of internal transitions) or every process (in
+the weak case where we relate processes with any amount of internal
+transitions).  As a result, we must allow ourselves to observe more than
+just internal transitions, and we choose to describe a process's observables
+as the names it might use for sending and receiving.
+
+To this end, we define the \emph{observability predicate}
+\( \observable{P}{\mu} \) as follows:
+\begin{align*}
+  \observable{P}{\obsin{x}}  &\quad \textrm{if \( P \) can perform an input action via \( x \).} \\
+  \observable{P}{\obsout{x}} &\quad \textrm{if \( P \) can perform an output action via \( x \).}
+\end{align*}
+
+A symmetric relation $\mathcal R$ is a {\em strong barbed
+  bisimulation} if $(P,Q)\in\mathcal R$ implies
+\begin{gather}
+  \observable{P}{\mu}~\textrm{implies}~\observable{Q}{\mu}\label{eq:bisim1} \\
+  \transition{P}{\Atau}{P'}~\textrm{implies}~\exists Q'.\;
+  \transition{Q}{\Atau}{Q'}~\textrm{and}~
+  (P',Q')\in\mathcal R\label{eq:bisim2}
+\end{gather}
+%
+Two processes are said to be \emph{strong barbed bisimilar}, written
+\( P\sbbisim{}{}Q \), if there exists a strong barbed bisimulation
+$\mathcal R$ such that $(P,Q)\in\mathcal R$. Note that {\em strong
+  barbed bisimilarity} \( \sbbisim{}{} \) is the largest strong barbed
+bisimulation.
+Also, since our processes have potentially infinite behaviours,
+bisimilarity cannot be defined inductively since it is the largest
+strong barbed bisimulation.
+
+\begin{theorem}
+  \( \sbbisim{}{} \) is an equivalence relation.
+\end{theorem}
+\begin{proof}
+  We prove the three properties separately: 
+  \begin{itemize}
+  \item Reflexivity is straightforward: for any $P$, we need to show
+    that $P\sbbisim{}{} P$. In order to do so, we choose the identity
+    relation and prove that it is a strong barbed
+    bisimulation. Condition~\ref{eq:bisim1} follows trivially by
+    definition. Condition~\ref{eq:bisim2} follows coinductively since
+    we must always reach identical pairs.
+  \item Symmetry follows immediately by definition.
+  \item For transitivity, we need to prove that if $P\sbbisim{}{} Q$
+    and $Q\sbbisim{}{} R$ then $P\sbbisim{}{} R$. In order to do so,
+    we prove that the relation
+    $\mathcal R=\{(P,R)\mid \exists Q\text{ such that }P\sbbisim{}{} Q
+    \land Q\sbbisim{}{} R\}$ is a strong barbed bisimulation. Let us
+    assume that $(P,R)\in\mathcal R$. Hence, there exists a $Q$ such
+    that $P\sbbisim{}{} Q$ and $Q\sbbisim{}{} R$. Clearly, if
+    $\observable{P}{\mu}$ then, by $P\sbbisim{}{} Q$,
+    $\observable{Q}{\mu}$. And, by $Q\sbbisim{}{} R$,
+    $\observable{R}{\mu}$. Moreover, if $\transition{P}{\Atau}{P'}$
+    there exists $Q'$ such that $\transition{Q}{\Atau}{Q'}$ and
+    $P'\sbbisim{}{}Q'$. And also, $\transition{R}{\Atau}{R'}$ with
+    $Q'\sbbisim{}{}R'$. Finally, by definition of $\mathcal R$,
+    $(P',R')\in\mathcal R$.
+  \end{itemize}
+  
+\end{proof}
+
+\begin{lemma}[Structural laws and restriction]
+  \label{lemma:coind-structural}
+  The following properties hold for the LTS above:
+  \begin{enumerate}
+  \item If $\scong{P}{Q}$ and $\transition{P}{\alpha}{P'}$, then
+    there is $Q'$ such that $\transition{Q}{\alpha}{Q'}$ and
+    $\scong{P'}{Q'}$.
+  \item If $\scong{P}{Q}$, then $\sbbisim{P}{Q}$.
+  \item If $\sbbisim{P}{Q}$, then
+    $\sbbisim{\Pres{x}{P}}{\Pres{x}{Q}}$.
+  \end{enumerate}
+\end{lemma}
+\begin{proof}
+  For part~1, first check that structural congruence is preserved by
+  capture-avoiding substitution, and then induct on its derivation,
+  matching transitions in both directions. The parallel and restriction
+  laws follow by inversion of the corresponding transition rules.
+  Compatibility under input uses substitution preservation, and
+  compatibility under replication uses the induction hypothesis for
+  each premise of \TirName{Rep}, \TirName{Rep-Comm-L} and
+  \TirName{Rep-Comm-R}.
+
+  For the unfolding law, a one-copy step is matched using
+  \TirName{Rep} and the parallel rules. A communication between the
+  exposed copy and the replication is matched using
+  \TirName{Rep-Comm-L} or \TirName{Rep-Comm-R}, according to its
+  orientation. Conversely, these two rules are matched by communication
+  between the exposed copy and one copy obtained using \TirName{Rep}.
+  A step taken solely by the remaining replication leaves the exposed
+  copy idle; the unfolding law absorbs this idle copy in the derivatives.
+  Associativity and commutativity align the resulting parallel terms.
+  This is the case that requires the two added replication rules.
+
+  Part~2 follows because part~1 preserves both internal transitions
+  and the visible actions defining barbs, so structural congruence is a
+  strong barbed bisimulation. For part~3, use the relation consisting of
+  all pairs $(\Pres{x}{P},\Pres{x}{Q})$ with $\sbbisim{P}{Q}$.
+  Internal transitions lift through restriction; a visible barb lifts
+  exactly when its subject differs from $x$.
+\end{proof}
+
+Unfortunately, strong barbed bisimilarity is not a good process
+equivalence since it is not a congruence, hence it does not allow for
+substituting a process with an equivalent one in any context.
+For instance, the processes $\Pout{x}{a}{\Pout{y}{b}{\Pend}}$ and
+$\Pout{x}{a}{\Pend}$ are strong barbed bisimilar, i.e.,
+$\sbbisim{\Pout{x}{a}{\Pout{y}{b}{\Pend}}}{\Pout{x}{a}{\Pend}}$. This
+is because \( \obsout{x} \) is the only observable in both processes
+and they cannot perform a \( \Atau \)-action. However, in the context
+$C = \Ppar{\ctxhole}{\Pin{x}{l}{\Pend}}$, the relation no
+longer holds: in fact,
+$\nsbbisim{\Ppar{\Pout{x}{a}{\Pout{y}{b}{\Pend}}}{\Pin{x}{l}{\Pend}}}{\Pout{x}{a}{\Pend}\Ppar{}{\Pin{x}{l}{\Pend}}}$
+%
+because the left process can perform a \( \Atau \)-action such that
+\( \obsout{y} \) becomes observable, whereas the right process cannot.
+
+\subsubsection{Strong Barbed Congruence.}
+In order to detect cases like the one above, we need to restrict strong barbed bisimilarity so that it becomes a congruence,
+i.e.,
+we have to consider the environment in which processes may be placed.
+
+We say that two processes \( P \) and \( Q \) are \emph{strong barbed congruent}, written \( \sbcong{P}{Q} \), if \( \sbbisim{\applyctx{C}{P}}{\applyctx{C}{Q}} \) for every context \( C \).
+
+\begin{lemma}
+  \( \sbcong{}{} \) is the largest congruence included in
+  \( \sbbisim{}{} \).
+\end{lemma}
+\begin{proof}
+  We first prove that \( \sbcong{}{} \) is indeed a congruence, i.e.~it is an
+  equivalence relation that is preserved by all contexts.  Proving that \(
+  \sbcong{}{} \) is an equivalence is easy; to prove that \( \sbcong{}{} \)  is
+  preserved by all contexts, we show that $\forall C: \sbcong{P}{Q}$ implies
+  $\sbcong{\applyctx{C}{P}}{\applyctx{C}{Q}}$, by structural induction on the
+  context $C$.
+
+  To prove that \(\sbcong{}{}\) is the largest congruence included in
+  \(\sbbisim{}{}\), we show that for any congruence $\mathcal{S} \subseteq
+  {\sbbisim{}{}}$ we have $\mathcal{S} \subseteq {\sbcong{}{}}$. Take any $P,Q$
+  such that $P \mathrel{\mathcal{S}} Q$ (hence, $\sbbisim{P}{Q}$): since $\mathcal{S}$ is
+  a congruence by hypothesis, this implies $\forall C: \applyctx{C}{P}
+  \mathrel{\mathcal{S}} \applyctx{C}{Q}$ (hence,
+  $\sbbisim{\applyctx{C}{P}}{\applyctx{C}{Q}}$). %
+  Therefore, by the definition of \(\sbcong{}{}\), we have $\sbcong{P}{Q}$,
+  from which we conclude $\mathcal{S} \subseteq {\sbcong{}{}}$.
+\end{proof}
+
+\subsubsection{Challenge.}
+The objective of this challenge is to prove a theorem that shows that
+making strong barbed bisimilarity sensitive to substitution and
+parallel composition is enough to show strong barbed
+congruence.
+To prove the theorem, we will use an \emph{up-to technique}, utilizing the following definition and lemma.
+A relation \( \mathcal{S} \) is called a \emph{strong barbed bisimulation up to \( \sbbisim{}{} \)} if, whenever \( (P,Q) \in \mathcal{S} \), the following conditions hold:
+\begin{enumerate}
+\item \( \observable{P}{\mu} \) if and only if \( \observable{Q}{\mu} \).
+\item if \( \transition{P}{\Atau}{P'} \) then \( \transition{Q}{\Atau}{Q'} \) for some \( Q' \) with \( \uptosbb{P'}{\mathcal{S}}{Q'} \).
+\item if \( \transition{Q}{\Atau}{Q'} \) then \( \transition{P}{\Atau}{P'} \) for some \( P' \) with \( \uptosbb{P'}{\mathcal{S}}{Q'} \).
+\end{enumerate}
+Here $\uptosbb{P'}{\mathcal{S}}{Q'}$ means that there are $U,V$
+with $\sbbisim{P'}{U}$, $(U,V)\in\mathcal{S}$ and
+$\sbbisim{V}{Q'}$.
+
+\begin{lemma}\label{lemma:up-to}
+  If \( \mathcal{S} \) is a strong barbed bisimulation up to \( \sbbisim{}{} \), \( (P,Q) \in \mathcal{S} \) implies \( \sbbisim{P}{Q} \).
+\end{lemma}
+\begin{proof}
+  The symmetric closure of $\uptosbb{}{\mathcal{S}}{}$ is a strong
+  barbed bisimulation. For a transition, first match through the left
+  bisimilarity, then use the appropriate up-to clause for
+  $\mathcal{S}$, and finally match through the right bisimilarity.
+  Transitivity of $\sbbisim{}{}$ combines the resulting witnesses.
+  Barbs are preserved in the same order. Reflexivity of
+  $\sbbisim{}{}$ embeds $\mathcal{S}$ in this bisimulation.
+\end{proof}
+
+\begin{lemma}[Exposing two copies]
+  \label{lemma:two-copies}
+  If $\transition{\Ppar{R}{\Preplicate{A}}}{\Atau}{U}$, there is a
+  process $T$ such that
+  \[
+    \transition{\Ppar{R}{\PBpar{A}{A}}}{\Atau}{T}
+    \qquad\text{and}\qquad
+    \scong{U}{\Ppar{T}{\Preplicate{A}}}.
+  \]
+\end{lemma}
+\begin{proof}
+  Invert the transition. A step within $R$ leaves both exposed copies
+  idle. A step within one copy, or communication between $R$ and one
+  copy, uses one exposed copy and leaves the other idle. The latter
+  case uses the fact that a visible transition of $\Preplicate{A}$
+  can only arise from \TirName{Rep}. Finally, a transition obtained
+  from \TirName{Rep-Comm-L} or \TirName{Rep-Comm-R} uses both
+  exposed copies, communicating in the indicated orientation. In every
+  case the parallel rules construct the required transition to $T$.
+  Structural unfolding absorbs the idle copies into the persistent
+  replication, and the parallel laws give the stated congruence.
+\end{proof}
+
+\begin{theorem}[Context Lemma]
+  \label{thm:coinduction}
+  \( \sbcong{P}{Q} \) if, for any process \( R \) and
+  substitution \( \sigma \),
+  \(
+  \sbbisim{\Ppar{\applysubst{\sigma}{P}}{R}}{\Ppar{\applysubst{\sigma}{Q}}{R}}
+  \).
+\end{theorem}
+\begin{proof}
+  Assume the hypothesis for all $R$ and $\sigma$. We prove by
+  induction on $C$ that
+  \[
+    \sbbisim{\Ppar{\applysubst{\sigma}{\applyctx{C}{P}}}{R}}
+            {\Ppar{\applysubst{\sigma}{\applyctx{C}{Q}}}{R}}
+  \]
+  for all $R$ and $\sigma$. Taking the identity substitution and
+  $R=\Pend$, and using Lemma~\ref{lemma:coind-structural}, then
+  gives $\sbbisim{\applyctx{C}{P}}{\applyctx{C}{Q}}$ for every $C$,
+  as required by the definition of $\sbcong{}{}$.
+  \begin{description}
+  \item[$C=\ctxhole$] This is the hypothesis.
+
+  \item[$C=\Pin{x}{l}{C'}$ or $C=\Pout{x}{v}{C'}$]
+    Take the symmetric closure of the relation consisting of the
+    displayed pairs for all $R,\sigma$, together with
+    $\sbbisim{}{}$. The two outer prefixes offer the same actions
+    and hence the same barbs. An internal step of $R$ stays in the
+    relation. If a prefix communicates with $R$, the matching prefix
+    can perform the same communication, and the induction hypothesis
+    relates the continuations in parallel with the derivative of $R$.
+    For input, first rename its binder in the filled processes to be
+    fresh for $\sigma$, including the occurrences captured when the
+    context is filled. Compose this renaming, $\sigma$ and the
+    substitution of the received base value for the fresh input
+    variable. The induction hypothesis applies to the resulting
+    substitution, so the relation is a strong barbed bisimulation.
+
+  \item[$C=\Ppar{C'}{S}$ or $C=\Ppar{S}{C'}$]
+    By the parallel structural laws, regroup the substituted $S$ with
+    $R$, apply the induction hypothesis with that parallel process as
+    the environment, and regroup back. Lemma~\ref{lemma:coind-structural}
+    justifies each use of a structural law inside bisimilarity.
+
+  \item[$C=\Pres{z}{C'}$]
+    Rename the bound name after filling the context, including its
+    captured occurrences, to make it fresh for $R$ and $\sigma$.
+    Absorb this renaming into the substitution in the induction
+    hypothesis. Scope extrusion then moves the restriction outside
+    the parallel composition with $R$. Apply the induction hypothesis
+    under restriction using Lemma~\ref{lemma:coind-structural}, part~3,
+    and move the restriction back using part~2 of that lemma.
+
+  \item[$C=\Preplicate{C'}$]
+    Put $A=\applysubst{\sigma}{\applyctx{C'}{P}}$ and
+    $B=\applysubst{\sigma}{\applyctx{C'}{Q}}$.
+    Consider the relation
+    \[
+      \mathcal{S}=\{(\Ppar{R}{\Preplicate{A}},
+                        \Ppar{R}{\Preplicate{B}})
+                 \mid R,\sigma\text{ arbitrary}\}.
+    \]
+    We show that it is a strong barbed bisimulation up to
+    $\sbbisim{}{}$. The induction hypothesis with an inactive
+    environment gives $\sbbisim{A}{B}$, so $A$ and $B$ have the same
+    barbs. Replication offers precisely the visible actions of its
+    body, and parallel composition takes the union of the barbs of
+    its components. Thus each pair in $\mathcal{S}$ has the same barbs.
+
+    Suppose $\transition{\Ppar{R}{\Preplicate{A}}}{\Atau}{U}$.
+    By Lemma~\ref{lemma:two-copies}, choose $T$ with
+    $\transition{\Ppar{R}{\PBpar{A}{A}}}{\Atau}{T}$ and
+    $\scong{U}{\Ppar{T}{\Preplicate{A}}}$.
+    The induction hypothesis permits replacing one $B$ by $A$ in
+    any parallel environment. Applying it twice, and unfolding
+    $\Preplicate{B}$ twice, gives
+    \begin{align*}
+      \Ppar{R}{\Preplicate{B}}
+      &\sbbisim{}{} \Ppar{\PBpar{R}{\PBpar{B}{B}}}{\Preplicate{B}}\\
+      &\sbbisim{}{} \Ppar{\PBpar{R}{\PBpar{A}{B}}}{\Preplicate{B}}\\
+      &\sbbisim{}{} \Ppar{\PBpar{R}{\PBpar{A}{A}}}{\Preplicate{B}}.
+    \end{align*}
+    The last process takes a \TirName{Par-L} step to
+    $\Ppar{T}{\Preplicate{B}}$. Bisimilarity therefore supplies $V$
+    such that $\transition{\Ppar{R}{\Preplicate{B}}}{\Atau}{V}$ and
+    $\sbbisim{\Ppar{T}{\Preplicate{B}}}{V}$.
+    Since $(\Ppar{T}{\Preplicate{A}},\Ppar{T}{\Preplicate{B}})
+    \in\mathcal{S}$, we have $\uptosbb{U}{\mathcal{S}}{V}$.
+    The opposite direction is identical, exchanging $A$ and $B$.
+    Lemma~\ref{lemma:up-to} finishes this case.
+  \end{description}
+\end{proof}

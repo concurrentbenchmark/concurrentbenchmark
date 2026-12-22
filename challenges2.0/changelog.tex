@@ -1,0 +1,22 @@
+\paragraph{Changes in version 2.0 (22 December 2026).}
+This revision corrects the following points in the original challenge
+description; the scope-extrusion challenge is unchanged.
+\begin{itemize}
+\item \textbf{Session endpoints.} Added \TirName{Sc-Res-Swap} to
+  structural congruence, making the endpoints of a session an unordered
+  pair. Extended typing preservation to cover this axiom and illustrated
+  communication in the reverse orientation.
+\item \textbf{Replication.} Added \TirName{Rep-Comm-L} and
+  \TirName{Rep-Comm-R} for communication between distinct replicated
+  copies, retaining the original value-passing calculus. Made the
+  structural laws used by the Context Lemma explicit and revised its
+  replication case using a two-copy exposure lemma.
+\item \textbf{Supporting statements and proofs.} Added the missing
+  freshness condition to value strengthening, corrected substitution
+  and structural-preservation arguments, and made both communication
+  orientations explicit in well-formedness. Type safety now requires
+  an empty value context as well as an empty endpoint context; its
+  proof and deadlock example have been corrected. Clarified transition
+  witnesses and the soundness argument for bisimulation up to
+  bisimilarity.
+\end{itemize}

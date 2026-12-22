@@ -1,0 +1,11 @@
+\long\def\ednote#1{\footnote{[{\it #1\/}]}\message{ednote!}}
+\newenvironment{metanote}{\begin{quote}\message{note!}[\begingroup\it}%
+                         {\endgroup]\end{quote}}
+\long\def\ignore#1{}
+
+\input{changelog.tex}
+
+\input{preliminaries.tex}
+\input{linearity.tex}
+\input{scope-extrusion.tex}
+\input{coinduction.tex}
